@@ -1,10 +1,24 @@
 import { useState, useCallback } from 'react'
 
+/**
+ * How long the glasses HUD stays visible after a reveal before auto-hiding.
+ * A number is a duration in seconds; 'always' disables auto-hide entirely.
+ */
+export type DisplayTimeout = 3 | 6 | 15 | 'always'
+
+/** Slider stops, left (shortest) → right (never hides). */
+export const DISPLAY_TIMEOUT_LEVELS: DisplayTimeout[] = [3, 6, 15, 'always']
+
+export function displayTimeoutLabel(t: DisplayTimeout): string {
+  return t === 'always' ? 'Always on' : `${t}s`
+}
+
 export interface Settings {
   clockEnabled: boolean
   weatherEnabled: boolean
   micEnabled: boolean
   showDecibels: boolean
+  displayTimeout: DisplayTimeout
 }
 
 const DEFAULTS: Settings = {
@@ -12,6 +26,7 @@ const DEFAULTS: Settings = {
   weatherEnabled: false,
   micEnabled: false,
   showDecibels: true,
+  displayTimeout: 'always',
 }
 
 const STORAGE_KEY = 'hud-settings-v2'
@@ -25,7 +40,12 @@ function load(): Settings {
     // ignore
   }
 
-  return { ...settings, clockEnabled: true, micEnabled: false }
+  // Guard against stale/corrupt persisted values for the timeout enum.
+  const displayTimeout = DISPLAY_TIMEOUT_LEVELS.includes(settings.displayTimeout)
+    ? settings.displayTimeout
+    : DEFAULTS.displayTimeout
+
+  return { ...settings, clockEnabled: true, micEnabled: false, displayTimeout }
 }
 
 export function useSettings() {
