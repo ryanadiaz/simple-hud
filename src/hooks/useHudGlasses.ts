@@ -75,6 +75,13 @@ export function useHudGlasses(snapshot: HudSnapshot) {
   // native exit dialog (shutDownPageContainer) after async init completes.
   const bridgeRef = useRef<EvenHubBridge | null>(null)
 
+  // Display-timeout state. `visibleRef` tracks whether the HUD is currently
+  // shown; `hideTimerRef` holds the pending auto-hide timer; `revealRef` exposes
+  // the in-closure reveal() so the displayTimeout effect can trigger it.
+  const visibleRef = useRef(true)
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const revealRef = useRef<(() => void) | null>(null)
+
   const elementsRef = useRef<Elements | null>(null)
   const sdkRef = useRef<GlassesSdk | null>(null)
   const readyRef = useRef(false)
@@ -169,6 +176,50 @@ export function useHudGlasses(snapshot: HudSnapshot) {
 
         readyRef.current = true
 
+        // ── Display timeout (auto-hide) ────────────────────────────────────────
+        // The HUD stays visible for snapshot.displayTimeout seconds after each
+        // reveal, then all elements are blanked. A single tap re-reveals them and
+        // restarts the window. 'always' disables the timer so the HUD stays on.
+        function clearHideTimer() {
+          if (hideTimerRef.current) {
+            clearTimeout(hideTimerRef.current)
+            hideTimerRef.current = null
+          }
+        }
+        function blankAll() {
+          els.clock!.setContent(' ').updateWithEvenHubSdk()
+          els.weather!.setContent(' ').updateWithEvenHubSdk()
+          els.decibels!.setContent(' ').updateWithEvenHubSdk()
+          els.decibelsAlt!.setContent(' ').updateWithEvenHubSdk()
+        }
+        function showAll() {
+          const s = snapshotRef.current
+          const db = decibelsRouted(s)
+          els.clock!.setContent(clockText(s)).updateWithEvenHubSdk()
+          els.weather!.setContent(weatherText(s)).updateWithEvenHubSdk()
+          els.decibels!.setContent(db.main).updateWithEvenHubSdk()
+          els.decibelsAlt!.setContent(db.alt).updateWithEvenHubSdk()
+        }
+        function scheduleHide() {
+          clearHideTimer()
+          const t = snapshotRef.current.displayTimeout
+          if (t === 'always') return
+          hideTimerRef.current = setTimeout(() => {
+            visibleRef.current = false
+            blankAll()
+          }, t * 1000)
+        }
+        function reveal() {
+          visibleRef.current = true
+          showAll()
+          scheduleHide()
+        }
+        revealRef.current = reveal
+        cleanupFns.push(clearHideTimer)
+
+        // Elements were rendered visible above — start the initial hide window.
+        scheduleHide()
+
         // ── Item 2: foreground re-enter & Item 6: device reconnect helper ──────
         // refreshing flag prevents concurrent calls (SDK event + browser event
         // can both fire when the app resumes — only the first should proceed).
@@ -179,11 +230,20 @@ export function useHudGlasses(snapshot: HudSnapshot) {
           readyRef.current = false
           try {
             const s = snapshotRef.current
-            const db = decibelsRouted(s)
-            els.clock!.setContent(clockText(s))
-            els.weather!.setContent(weatherText(s))
-            els.decibels!.setContent(db.main)
-            els.decibelsAlt!.setContent(db.alt)
+            // Preserve the current visibility state across full re-renders (e.g.
+            // the 30 s heartbeat) so a timed-out HUD is not silently revealed.
+            if (visibleRef.current) {
+              const db = decibelsRouted(s)
+              els.clock!.setContent(clockText(s))
+              els.weather!.setContent(weatherText(s))
+              els.decibels!.setContent(db.main)
+              els.decibelsAlt!.setContent(db.alt)
+            } else {
+              els.clock!.setContent(' ')
+              els.weather!.setContent(' ')
+              els.decibels!.setContent(' ')
+              els.decibelsAlt!.setContent(' ')
+            }
             await sdk.renderPage(hudPage)
             readyRef.current = true
           } catch {
@@ -208,6 +268,18 @@ export function useHudGlasses(snapshot: HudSnapshot) {
               lastDoubleClickTimeRef.current = now
               void bridge.showShutdownContainer(1)
             }
+            return
+          }
+
+          // Single tap: (re)reveal the HUD and restart the visibility window.
+          // CLICK_EVENT has enum value 0, which the simulator and firmware omit
+          // from the serialized event — so a tap arrives with eventType absent.
+          // Detect both forms (explicit 0 or missing); double-tap (3), scroll
+          // (1/2) and foreground (4/5) carry non-zero types and fall through.
+          const isTap = rawEv != null &&
+            (rawEv.eventType === OsEventTypeList.CLICK_EVENT || rawEv.eventType == null)
+          if (isTap) {
+            reveal()
             return
           }
 
@@ -301,7 +373,7 @@ export function useHudGlasses(snapshot: HudSnapshot) {
   // so only that one container gets updated — no unnecessary writes.
 
   useEffect(() => {
-    if (!readyRef.current) return
+    if (!readyRef.current || !visibleRef.current) return
     const el = elementsRef.current?.clock
     if (!el) return
     el.setContent(clockText(snapshot)).updateWithEvenHubSdk()
@@ -309,7 +381,7 @@ export function useHudGlasses(snapshot: HudSnapshot) {
   }, [snapshot.timeStr, snapshot.clockEnabled])
 
   useEffect(() => {
-    if (!readyRef.current) return
+    if (!readyRef.current || !visibleRef.current) return
     const el = elementsRef.current?.weather
     if (!el) return
     el.setContent(weatherText(snapshot)).updateWithEvenHubSdk()
@@ -317,7 +389,7 @@ export function useHudGlasses(snapshot: HudSnapshot) {
   }, [snapshot.weather, snapshot.locationKnown])
 
   useEffect(() => {
-    if (!readyRef.current) return
+    if (!readyRef.current || !visibleRef.current) return
     const els = elementsRef.current
     if (!els) return
     const { main, alt } = decibelsRouted(snapshotRef.current)
@@ -325,5 +397,13 @@ export function useHudGlasses(snapshot: HudSnapshot) {
     els.decibelsAlt.setContent(alt).updateWithEvenHubSdk()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshot.db, snapshot.showDecibels, snapshot.micActive, snapshot.weatherEnabled, snapshot.locationKnown])
+
+  // Display-timeout slider changed: re-reveal everything and apply the new
+  // window (or cancel the auto-hide timer entirely for 'always').
+  useEffect(() => {
+    if (!readyRef.current) return
+    revealRef.current?.()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapshot.displayTimeout])
 
 }

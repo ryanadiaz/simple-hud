@@ -1,4 +1,5 @@
 import type { WeatherData } from '../hooks/useWeather'
+import type { DisplayTimeout } from '../hooks/useSettings'
 
 export type { WeatherData }
 
@@ -12,6 +13,8 @@ export interface HudSnapshot {
   micActive: boolean
   showDecibels: boolean
   weatherEnabled: boolean
+  /** Seconds the HUD stays visible after a reveal; 'always' = never auto-hide. */
+  displayTimeout: DisplayTimeout
 }
 
 export interface AppActions {

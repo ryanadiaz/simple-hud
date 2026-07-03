@@ -12,6 +12,7 @@ import { useSettings } from './hooks/useSettings'
 import { useHudGlasses } from './hooks/useHudGlasses'
 
 // Components
+import { DisplayTimeoutSlider } from './components/DisplayTimeoutSlider'
 import { ClockWidget } from './components/ClockWidget'
 import { WeatherWidget } from './components/WeatherWidget'
 import { DecibelWidget } from './components/DecibelWidget'
@@ -42,11 +43,17 @@ function Home() {
     micActive: mic.active,
     showDecibels: settings.showDecibels,
     weatherEnabled: settings.weatherEnabled,
+    displayTimeout: settings.displayTimeout,
   })
 
   return (
     <AppShell header={null}>
       <div className="px-3 pt-4 pb-8 space-y-3">
+        <DisplayTimeoutSlider
+          value={settings.displayTimeout}
+          onChange={(v) => setSettings({ displayTimeout: v })}
+        />
+
         <p className="text-xs italic text-[var(--color-text-muted)] px-1">
           Double-tap the glasses touchpad to exit
         </p>
