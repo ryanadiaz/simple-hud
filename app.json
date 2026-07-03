@@ -2,7 +2,7 @@
   "package_id": "com.ryanadiaz.simplehub",
   "edition": "202601",
   "name": "Simple Hud",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "min_app_version": "2.0.0",
   "min_sdk_version": "0.0.11",
   "tagline": "A simple heads-up display for your glasses",
@@ -27,6 +27,10 @@
     {
       "name": "g2-microphone",
       "desc": "This app can display the current decibel level from your microphone"
+    },
+    {
+      "name": "phone-microphone",
+      "desc": "Fallback used to measure the sound level from your phone's microphone when the glasses microphone is unavailable"
     }
   ],
   "supported_languages": [
