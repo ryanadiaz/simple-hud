@@ -4,10 +4,10 @@ import { useState, useCallback } from 'react'
  * How long the glasses HUD stays visible after a reveal before auto-hiding.
  * A number is a duration in seconds; 'always' disables auto-hide entirely.
  */
-export type DisplayTimeout = 3 | 6 | 15 | 'always'
+export type DisplayTimeout = 6 | 10 | 20 | 'always'
 
 /** Slider stops, left (shortest) → right (never hides). */
-export const DISPLAY_TIMEOUT_LEVELS: DisplayTimeout[] = [3, 6, 15, 'always']
+export const DISPLAY_TIMEOUT_LEVELS: DisplayTimeout[] = [6, 10, 20, 'always']
 
 export function displayTimeoutLabel(t: DisplayTimeout): string {
   return t === 'always' ? 'Always on' : `${t}s`
