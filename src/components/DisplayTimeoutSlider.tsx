@@ -36,10 +36,30 @@ export function DisplayTimeoutSlider({ value, onChange }: Props) {
           onChange={(i) => onChange(DISPLAY_TIMEOUT_LEVELS[i] ?? 'always')}
         />
 
-        <div className="flex justify-between text-[10px] text-[var(--color-text-muted)]">
-          {DISPLAY_TIMEOUT_LEVELS.map((t) => (
-            <span key={String(t)}>{displayTimeoutLabel(t)}</span>
-          ))}
+        {/*
+          Align each label with its slider thumb position. The Slider centers
+          the thumb at (index / MAX_INDEX) * 100% of the track, so labels are
+          absolutely positioned at the same percentage. Middle stops are
+          centered under the thumb; the first/last are anchored to the track
+          ends (left/right) so they don't overflow the card.
+        */}
+        <div className="relative h-4 text-[10px] text-[var(--color-text-muted)]">
+          {DISPLAY_TIMEOUT_LEVELS.map((t, i) => {
+            const percent = MAX_INDEX === 0 ? 0 : (i / MAX_INDEX) * 100
+            const transform =
+              i === 0 ? 'translateX(0)'
+              : i === MAX_INDEX ? 'translateX(-100%)'
+              : 'translateX(-50%)'
+            return (
+              <span
+                key={String(t)}
+                className="absolute top-0 whitespace-nowrap"
+                style={{ left: `${percent}%`, transform }}
+              >
+                {displayTimeoutLabel(t)}
+              </span>
+            )
+          })}
         </div>
 
         <p className="text-xs text-[var(--color-text-muted)]">
