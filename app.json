@@ -26,11 +26,11 @@
     },
     {
       "name": "g2-microphone",
-      "desc": "This app can display the current decibel level from your microphone"
+      "desc": "This app can display the current decibel level from your glass's microphone"
     },
     {
       "name": "phone-microphone",
-      "desc": "Fallback used to measure the sound level from your phone's microphone when the glasses microphone is unavailable"
+      "desc": "This app can display the current decibel level from your phone's microphone"
     }
   ],
   "supported_languages": [
